@@ -28,10 +28,25 @@ def main():
     wb = openpyxl.load_workbook(io.BytesIO(raw), data_only=True)
 
     key = lambda s: " ".join(str(s).split()).lower()
-    songs = {}  # key -> display name
-    for row in wb["SongList"].iter_rows(min_row=2, values_only=True):
-        if row[0] and str(row[0]).strip():
-            songs[key(row[0])] = " ".join(str(row[0]).split())
+    clean = lambda s: " ".join(str(s).split())
+    # Groups are heading rows inside SongList: a name in column A with nothing in column B
+    # (song rows have a Last Played formula there). The first group is the title in A1.
+    wf = openpyxl.load_workbook(io.BytesIO(raw))["SongList"]
+    songs, groups, group_order = {}, {}, []
+    group = clean(wf["A1"].value)
+    group_order.append(group)
+    for a, bcell in wf.iter_rows(min_row=2, max_col=2, values_only=True):
+        if not (a and str(a).strip()):
+            continue
+        if bcell is None:           # heading row -> new group
+            group = clean(a)
+            if group not in group_order:
+                group_order.append(group)
+            continue
+        songs[key(a)] = clean(a)
+        groups.setdefault(key(a), [])
+        if group not in groups[key(a)]:
+            groups[key(a)].append(group)
 
     plays = {}  # key -> list of dates
     for d, s in wb["SongHistory"].iter_rows(min_row=2, values_only=True):
@@ -43,11 +58,12 @@ def main():
     out = []
     for k, name in songs.items():
         ds = sorted(plays.get(k, []))
-        out.append({"n": name, "l": ds[-1].isoformat() if ds else None, "c": len(ds)})
+        out.append({"n": name, "l": ds[-1].isoformat() if ds else None, "c": len(ds), "g": groups.get(k, [])})
     out.sort(key=lambda r: r["n"].lower())
 
     html = open("template.html", encoding="utf-8").read()
     html = html.replace("/*DATA*/[]", json.dumps(out, ensure_ascii=False))
+    html = html.replace("/*GROUPS*/[]", json.dumps(group_order, ensure_ascii=False))
     html = html.replace("{{UPDATED}}", dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d %H:%M UTC"))
     os.makedirs("dist", exist_ok=True)
     open("dist/index.html", "w", encoding="utf-8").write(html)
