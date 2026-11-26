@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<title>Worship Song List</title>
+<style>
+:root{--bg:#f7f6f2;--card:#fff;--ink:#1f2328;--mute:#6b7280;--line:#e4e2da;--accent:#2f5d8a;--chip:#eef2f7}
+@media (prefers-color-scheme:dark){:root{--bg:#16181b;--card:#1f2226;--ink:#e8e8e6;--mute:#9aa0a6;--line:#2e3238;--accent:#8ab4e0;--chip:#262b31}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main{max-width:760px;margin:0 auto;padding:20px 16px 48px}
+h1{font-size:1.5rem;margin:0 0 4px}
+.sub{color:var(--mute);font-size:.85rem;margin-bottom:16px}
+.controls{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+input,select{font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)}
+input{flex:1 1 220px}
+.count{color:var(--mute);font-size:.85rem;margin:4px 0 8px}
+ul{list-style:none;margin:0;padding:0;background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+li{display:flex;justify-content:space-between;gap:12px;align-items:baseline;padding:11px 14px;border-top:1px solid var(--line)}
+li:first-child{border-top:0}
+.name{font-weight:500}
+.meta{text-align:right;white-space:nowrap;font-size:.9rem}
+.when{color:var(--ink)}.ago{color:var(--mute);font-size:.8rem;display:block}
+.never{color:var(--mute);font-style:italic}
+.empty{padding:20px;text-align:center;color:var(--mute)}
+</style>
+</head>
+<body>
+<main>
+<h1>Worship Song List</h1>
+<div class="sub">Updated {{UPDATED}}</div>
+<div class="controls">
+  <input id="q" type="search" placeholder="Search songs…" aria-label="Search songs">
+  <select id="sort" aria-label="Sort">
+    <option value="name">Sort: A–Z</option>
+    <option value="recent">Sort: Most recently played</option>
+    <option value="oldest">Sort: Longest since played</option>
+  </select>
+  <select id="filter" aria-label="Filter">
+    <option value="all">All songs</option>
+    <option value="played">Played before</option>
+    <option value="never">Never played</option>
+    <option value="90">Not played in 90+ days</option>
+  </select>
+</div>
+<div class="count" id="count"></div>
+<ul id="list"></ul>
+</main>
+<script>
+const SONGS = /*DATA*/[];
+const today = new Date(); today.setHours(0,0,0,0);
+const fmt = d => new Date(d+"T00:00:00").toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"});
+const daysAgo = d => Math.round((today - new Date(d+"T00:00:00"))/864e5);
+const agoText = n => n<=0?"today":n===1?"yesterday":n<14?n+" days ago":n<60?Math.round(n/7)+" weeks ago":Math.round(n/30.4)+" months ago";
+const q=document.getElementById("q"),sort=document.getElementById("sort"),filter=document.getElementById("filter"),
+      list=document.getElementById("list"),count=document.getElementById("count");
+function esc(s){return s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
+function render(){
+  const t=q.value.trim().toLowerCase(), f=filter.value;
+  let r=SONGS.filter(s=>(!t||s.n.toLowerCase().includes(t)) &&
+    (f==="all"||(f==="played"&&s.l)||(f==="never"&&!s.l)||(f==="90"&&(!s.l||daysAgo(s.l)>=90))));
+  const s=sort.value;
+  if(s==="recent") r.sort((a,b)=>(b.l||"").localeCompare(a.l||"")||a.n.localeCompare(b.n));
+  else if(s==="oldest") r.sort((a,b)=>(a.l||"0").localeCompare(b.l||"0")||a.n.localeCompare(b.n));
+  else r.sort((a,b)=>a.n.localeCompare(b.n));
+  count.textContent=r.length+" of "+SONGS.length+" songs";
+  list.innerHTML=r.length?r.map(x=>`<li><span class="name">${esc(x.n)}</span><span class="meta">${
+    x.l?`<span class="when">${fmt(x.l)}</span><span class="ago">${agoText(daysAgo(x.l))}</span>`:`<span class="never">not yet played</span>`
+  }</span></li>`).join(""):`<li class="empty">No songs match.</li>`;
+}
+[q,sort,filter].forEach(e=>e.addEventListener("input",render));
+render();
+</script>
+</body>
+</html>
