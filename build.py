@@ -3,12 +3,12 @@
 Usage: SONGS_URL="<onedrive share link>" python build.py
        python build.py path/to/songs.xlsx      (use a local file instead)
 """
-import datetime as dt, http.cookiejar, io, json, os, sys, urllib.request
+import datetime as dt, http.cookiejar, io, json, os, sys, time, urllib.error, urllib.request
 import openpyxl
 
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36"
 
-def fetch(url):
+def fetch_once(url):
     jar = http.cookiejar.CookieJar()
     op = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
     op.addheaders = [("User-Agent", UA)]
@@ -18,6 +18,18 @@ def fetch(url):
     if data[:2] != b"PK":
         raise SystemExit("Download did not return an Excel file - is the link still 'Anyone can view'?")
     return data
+
+def fetch(url, tries=5):
+    """SharePoint occasionally answers 503/429; retry with a growing pause."""
+    for i in range(tries):
+        try:
+            return fetch_once(url)
+        except (urllib.error.URLError, OSError) as e:
+            if i == tries - 1:
+                raise
+            wait = 20 * (i + 1)
+            print(f"Download failed ({e}); retrying in {wait}s", flush=True)
+            time.sleep(wait)
 
 def as_date(v):
     return v.date() if isinstance(v, dt.datetime) else v if isinstance(v, dt.date) else None
